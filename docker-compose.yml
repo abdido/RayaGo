@@ -1,25 +1,49 @@
 version: '3.8'
+
 services:
   db:
     image: postgres:15
     environment:
       POSTGRES_USER: rayago
-      POSTGRES_PASSWORD: rayagopw
-      POSTGRES_DB: rayagodemo
-    volumes:
-      - db_data:/var/lib/postgresql/data
+      POSTGRES_PASSWORD: rayago
+      POSTGRES_DB: rayago
     ports:
       - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  migrate:
+    image: migrate/migrate
+    depends_on:
+      - db
+    volumes:
+      - ./migrations:/migrations
+    command: [
+      "-path", "/migrations",
+      "-database", "postgres://rayago:rayago@db:5432/rayago?sslmode=disable",
+      "up"
+    ]
+    restart: on-failure
 
   api:
     build: .
     environment:
-      DATABASE_URL: postgres://rayago:rayagopw@db:5432/rayagodemo?sslmode=disable
-      JWT_SECRET: somesecretkeyhere
-    depends_on:
-      - db
+      DATABASE_URL: postgres://rayago:rayago@db:5432/rayago?sslmode=disable
+      JWT_SECRET: supersecret
     ports:
       - "8080:8080"
+    depends_on:
+      - db
+      - migrate
 
 volumes:
   db_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: /var/lib/postgresql/data
+      o: bind
+networks:
+  default:
+    driver: bridge
+    name: rayago_network
